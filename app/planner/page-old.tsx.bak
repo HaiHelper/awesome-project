@@ -1,0 +1,429 @@
+"use client";
+
+import React, { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { 
+  Calendar, 
+  DollarSign, 
+  Users, 
+  Plus, 
+  Edit, 
+  Trash2, 
+  CheckCircle2, 
+  AlertTriangle, 
+  TrendingUp,
+  TrendingDown,
+  Clock,
+  Target,
+  Lightbulb,
+  Zap,
+  User,
+  Building,
+  Phone,
+  Info
+} from 'lucide-react';
+import { useAppStore } from '@/lib/store';
+import { BudgetBurnRatePredictor } from '@/components/dashboard/budget-burn-rate-predictor';
+
+interface Service {
+  id: string;
+  name: string;
+  provider: string;
+  category: string;
+  subcategory: string;
+  frequency: string;
+  costPerSession: number;
+  quarterlyBudget: number;
+  isActive: boolean;
+  nextAppointment?: string;
+  contact?: string;
+  notes?: string;
+}
+
+interface QuarterPlan {
+  quarter: number;
+  totalBudget: number;
+  allocatedBudget: number;
+  services: Service[];
+  goals: string[];
+  priorities: string[];
+}
+
+export default function Planner() {
+  const { activeBudget, transactions } = useAppStore();
+  const [selectedTab, setSelectedTab] = useState<'services' | 'quarterly' | 'insights'>('services');
+  const [selectedQuarter, setSelectedQuarter] = useState(1);
+  const [services, setServices] = useState<Service[]>([
+    {
+      id: '1',
+      name: 'Personal Care Support',
+      provider: 'Community Care Services',
+      category: 'Core Supports',
+      subcategory: 'assistance-daily-life',
+      frequency: 'Daily (5 days/week)',
+      costPerSession: 75,
+      quarterlyBudget: 9750, // 13 weeks × 5 days × $75
+      isActive: true,
+      nextAppointment: '2024-08-29',
+      contact: '(03) 9123 4567',
+      notes: 'Morning support for personal care and household tasks'
+    },
+    {
+      id: '2', 
+      name: 'Physiotherapy',
+      provider: 'Advanced Physiotherapy Clinic',
+      category: 'Capacity Building',
+      subcategory: 'improved-health-wellbeing',
+      frequency: 'Weekly',
+      costPerSession: 185,
+      quarterlyBudget: 2405, // 13 weeks × $185
+      isActive: true,
+      nextAppointment: '2024-08-30',
+      contact: '(03) 9876 5432',
+      notes: 'Ongoing treatment for mobility improvement'
+    },
+    {
+      id: '3',
+      name: 'Support Coordination',
+      provider: 'Inclusive Support Services',
+      category: 'Capacity Building',
+      subcategory: 'support-coordination',
+      frequency: 'Monthly',
+      costPerSession: 200,
+      quarterlyBudget: 600, // 3 meetings × $200
+      isActive: true,
+      nextAppointment: '2024-09-15',
+      contact: '(03) 9555 0123',
+      notes: 'Plan coordination and provider management'
+    },
+    {
+      id: '4',
+      name: 'Community Access',
+      provider: 'Social Connections Hub',
+      category: 'Core Supports',
+      subcategory: 'social-community-participation',
+      frequency: 'Weekly',
+      costPerSession: 95,
+      quarterlyBudget: 1235, // 13 weeks × $95
+      isActive: false,
+      notes: 'Currently on hold - will resume Q2'
+    }
+  ]);
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-AU', {
+      style: 'currency',
+      currency: 'AUD',
+    }).format(amount);
+  };
+
+  if (!activeBudget) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p>Loading planner...</p>
+      </div>
+    );
+  }
+
+  // Calculate service totals
+  const activeServices = services.filter(s => s.isActive);
+  const totalServiceCost = activeServices.reduce((sum, s) => sum + s.quarterlyBudget, 0);
+  const quarterlyBudget = activeBudget.quarterlyAllocations[selectedQuarter - 1] || 0;
+  const totalPlanned = activeBudget.quarterlyAllocations.reduce((sum, allocation) => sum + allocation, 0);
+  const remainingBudget = activeBudget.annualAllocation - totalPlanned;
+
+  // Transform transactions for AI insights
+  const enhancedTransactions = transactions.map((t, index) => ({
+    ...t,
+    id: index.toString(),
+    date: new Date().toISOString()
+  }));
+
+  return (
+    <div className="space-y-8 animate-fade-in">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold text-foreground">
+          NDIS Service Planner
+        </h1>
+        <p className="text-muted-foreground">
+          Connect your services to your budget and optimize your quarterly spending for maximum impact
+        </p>
+      </div>
+
+      <Tabs value={selectedTab} onValueChange={(value) => setSelectedTab(value as any)} className="space-y-6">
+        <TabsList className="grid grid-cols-3 w-full max-w-2xl">
+          <TabsTrigger value="services">My Services</TabsTrigger>
+          <TabsTrigger value="quarterly">Quarterly Planning</TabsTrigger>
+          <TabsTrigger value="insights">AI Insights</TabsTrigger>
+        </TabsList>
+
+        {/* Budget Allocation Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" />
+              Budget Allocation Summary
+            </CardTitle>
+            <CardDescription>
+              Adjust your quarterly allocations and see the impact
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium">Annual Allocation</span>
+                  <span className="text-lg font-bold">{formatCurrency(activeBudget.annualAllocation)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium">Total Planned</span>
+                  <span className="text-lg font-bold">{formatCurrency(totalPlanned)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium">Remaining</span>
+                  <span className={`text-lg font-bold ${remainingBudget >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatCurrency(remainingBudget)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {remainingBudget < 0 && (
+                  <Alert className="border-destructive/50 bg-destructive/5">
+                    <TrendingDown className="h-4 w-4 text-destructive" />
+                    <AlertDescription>
+                      <strong>Over budget:</strong> Your planned allocations exceed your annual allocation by {formatCurrency(Math.abs(remainingBudget))}.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                
+                {remainingBudget > 0 && (
+                  <Alert className="border-hai-purple/50 bg-hai-purple/5">
+                    <Info className="h-4 w-4 text-hai-purple" />
+                    <AlertDescription>
+                      <strong>Budget available:</strong> You have {formatCurrency(remainingBudget)} unallocated funds.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Scenario Planning Tabs */}
+        <TabsContent value="conservative" className="space-y-6">
+          <ScenarioView 
+            title="Conservative Scenario (80% of current)"
+            allocations={scenarios.conservative}
+            spentByQuarter={spentByQuarter}
+            formatCurrency={formatCurrency}
+            description="A cautious approach with reduced quarterly spending"
+          />
+        </TabsContent>
+
+        <TabsContent value="current" className="space-y-6">
+          <div className="space-y-6">
+            {/* Quarter Allocation Sliders */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Quarterly Allocations</CardTitle>
+                <CardDescription>
+                  Adjust allocations for each quarter using the sliders below
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {plannedAllocations.map((allocation, index) => (
+                    <div key={index} className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <Label htmlFor={`q${index + 1}-slider`}>
+                          Quarter {index + 1}
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            value={allocation}
+                            onChange={(e) => {
+                              const value = parseInt(e.target.value) || 0;
+                              updateAllocation(index, [value]);
+                            }}
+                            className="w-24 text-right"
+                            min={0}
+                            max={activeBudget.annualAllocation}
+                          />
+                        </div>
+                      </div>
+                      <Slider
+                        id={`q${index + 1}-slider`}
+                        value={[allocation]}
+                        onValueChange={(value) => updateAllocation(index, value)}
+                        max={activeBudget.annualAllocation / 2}
+                        min={0}
+                        step={100}
+                        className="w-full"
+                        aria-label={`Quarter ${index + 1} allocation: ${formatCurrency(allocation)}`}
+                      />
+                      <div className="text-sm text-muted-foreground">
+                        {formatCurrency(allocation)} allocated
+                        {spentByQuarter[index] > 0 && (
+                          <span className="ml-2">
+                            ({formatCurrency(spentByQuarter[index])} spent)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <ScenarioView 
+              title="Current Plan Scenario"
+              allocations={plannedAllocations}
+              spentByQuarter={spentByQuarter}
+              formatCurrency={formatCurrency}
+              description="Your current budget allocation plan"
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="increased" className="space-y-6">
+          <ScenarioView 
+            title="Increased Scenario (120% of current)"
+            allocations={scenarios.increased}
+            spentByQuarter={spentByQuarter}
+            formatCurrency={formatCurrency}
+            description="A more intensive support approach with increased quarterly spending"
+          />
+        </TabsContent>
+
+        {/* Action Buttons */}
+        <div className="flex gap-4">
+          <Button size="lg" className="bg-hai-purple hover:bg-hai-purple/90">
+            Save Plan
+          </Button>
+          <Button variant="outline" size="lg">
+            Export to PDF
+          </Button>
+          <Button variant="outline" size="lg">
+            Schedule Review
+          </Button>
+        </div>
+
+        {/* NDIS Categories Guide */}
+        <CategoryBreakdown compact={true} />
+      </Tabs>
+    </div>
+  );
+}
+
+interface ScenarioViewProps {
+  title: string;
+  allocations: number[];
+  spentByQuarter: number[];
+  formatCurrency: (amount: number) => string;
+  description: string;
+}
+
+function ScenarioView({ title, allocations, spentByQuarter, formatCurrency, description }: ScenarioViewProps) {
+  const rolloverAmounts = calculateRollover(allocations);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Calendar className="h-5 w-5" />
+          {title}
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-6">
+          {/* Quarterly Breakdown */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {allocations.map((allocation, index) => {
+              const spent = spentByQuarter[index];
+              const rollover = rolloverAmounts[index];
+              const available = allocation + rollover;
+              const remaining = available - spent;
+              const quarterNum = index + 1;
+
+              return (
+                <Card key={index} className="border-l-4 border-l-hai-purple">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold text-sm text-muted-foreground mb-2">
+                      Quarter {quarterNum}
+                    </h4>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span>Allocated:</span>
+                        <span className="font-medium">{formatCurrency(allocation)}</span>
+                      </div>
+                      {rollover > 0 && (
+                        <div className="flex justify-between text-hai-amber">
+                          <span>Rollover:</span>
+                          <span className="font-medium">+{formatCurrency(rollover)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-destructive">
+                        <span>Spent:</span>
+                        <span className="font-medium">{formatCurrency(spent)}</span>
+                      </div>
+                      <div className="flex justify-between border-t pt-1">
+                        <span className="font-medium">Remaining:</span>
+                        <span className={`font-bold ${remaining >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {formatCurrency(remaining)}
+                        </span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Summary Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-muted/50 rounded-lg">
+              <p className="text-sm text-muted-foreground">Total Allocated</p>
+              <p className="text-xl font-bold">{formatCurrency(allocations.reduce((sum, a) => sum + a, 0))}</p>
+            </div>
+            <div className="text-center p-4 bg-muted/50 rounded-lg">
+              <p className="text-sm text-muted-foreground">Total Rollover</p>
+              <p className="text-xl font-bold text-hai-amber">
+                {formatCurrency(rolloverAmounts.reduce((sum, r) => sum + r, 0))}
+              </p>
+            </div>
+            <div className="text-center p-4 bg-muted/50 rounded-lg">
+              <p className="text-sm text-muted-foreground">Year-end Projection</p>
+              <p className="text-xl font-bold text-green-600">
+                {formatCurrency(
+                  allocations.reduce((sum, allocation, index) => 
+                    sum + allocation + rolloverAmounts[index] - spentByQuarter[index], 0
+                  )
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function calculateRollover(allocations: number[]) {
+  // This is a simplified calculation for demo purposes
+  // In a real app, this would be based on actual spending patterns
+  return allocations.map((allocation, index) => {
+    if (index === 0) return 0;
+    // Assume some underspend from previous quarters for demo
+    return Math.max(0, allocations[index - 1] * 0.15); // 15% underspend example
+  });
+}
